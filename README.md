@@ -49,12 +49,12 @@ pip install diffusers==0.39.0 transformers==4.57.6 huggingface_hub==0.36.2
 
 7. Create the project folder and copy in the prototype code.
 
-   On the cluster:
+On the cluster:
 ```
 mkdir -p ~/projects/image-to-3d-prototype
 ```
 
-   Then, from a separate terminal on your own computer, in the folder containing `pipeline.py`:
+Then, from a separate terminal on your own computer, in the folder containing `pipeline.py`:
 ```
 scp -i <path-to-private-key> -P 4242 pipeline.py <your-a-number>@129.123.61.22:projects/image-to-3d-prototype/
 ```
