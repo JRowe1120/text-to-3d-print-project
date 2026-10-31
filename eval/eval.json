@@ -1,0 +1,7 @@
+{
+  "notes": "Runs the Project 2 pipeline on one image per case through eval_system.py. Paths are relative to this file. Run on a GPU node with: srun --nodelist=zac --gres=gpu:1 --time=00:30:00 python evalkit.py run",
+  "command": "python eval_system.py {input}",
+  "cases": "cases.jsonl",
+  "checks_module": "checks.py",
+  "timeout_s": 180
+}
