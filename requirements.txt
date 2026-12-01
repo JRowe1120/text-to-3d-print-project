@@ -1,0 +1,7 @@
+# Sample mode (CPU, no key) needs only these:
+pillow
+numpy
+# Live mode LLM calls (Hugging Face hosted inference):
+huggingface_hub<1.0
+# Live mode image generation also needs the GPU stack from requirements-lock.txt
+# (torch, diffusers==0.36.0, transformers, sentencepiece, protobuf).

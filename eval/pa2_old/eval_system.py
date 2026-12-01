@@ -30,8 +30,13 @@ def main():
         except Exception as e:
             out.update(status="rejected", error=str(e))
             return out
+        try:
+            image = pipeline.prepare_image(path)
+        except ValueError as e:
+            out.update(status="rejected", error=str(e))
+            return out
         model = pipeline.load_model()
-        mesh = pipeline.generate_mesh(model, path)
+        mesh = pipeline.generate_mesh(model, image)
         try:
             mesh = pipeline.check_mesh(mesh)
         except Exception as e:

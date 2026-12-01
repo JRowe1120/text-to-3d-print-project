@@ -1,6 +1,7 @@
 from pathlib import Path
 from PIL import Image
 import argparse
+import numpy as np
 import trimesh
 import logging
 import time
@@ -11,6 +12,8 @@ MIN_SIDE = 256
 MAX_SIDE = 4096
 MAX_MESH_EXTENT = 10.0
 MAX_TRIANGLES = 2000000
+MIN_OBJECT_FRACTION = 0.01  # at least 1 percent of the pixels must be object
+MIN_PIXEL_STD = 2.0         # below this, the image is one flat color (0 to 255 scale)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,13 +42,63 @@ def validate_image(path):
         raise ValueError(f"Image dimensions are too large: Maximum side length is {MAX_SIDE}px.")
     return width, height
 
+_remover = None
+
+
+def get_remover():
+    """Create the background remover session once and reuse it (creating it loads a model)."""
+    global _remover
+    if _remover is None:
+        from rembg import new_session
+        _remover = new_session("u2net")
+    return _remover
+
+
+def prepare_image(path):
+    """Background removal stage. Returns an RGBA PIL image with a transparent background.
+
+    Runs the remover only if the image has no real transparency yet. Rejects images that
+    are one flat color (the remover would invent an object in them) and rejects images
+    where nothing is left afterwards. Both raise ValueError.
+    """
+    with Image.open(path) as img:
+        rgba = img.convert("RGBA")
+
+    low, _ = rgba.getchannel("A").getextrema()
+    if low < 255:
+        log.info("Image already has transparency, skipping background removal.")
+        image = rgba
+    else:
+        rgb = rgba.convert("RGB")
+        pixel_std = float(np.asarray(rgb, dtype=np.float32).std())
+        log.info(f"Pixel standard deviation is {pixel_std:.2f}.")
+        if pixel_std < MIN_PIXEL_STD:
+            raise ValueError(
+                f"Image is blank: all pixels are nearly the same color "
+                f"(standard deviation {pixel_std:.2f}, minimum is {MIN_PIXEL_STD})."
+            )
+        log.info("Image has no transparency, removing background.")
+        from rembg import remove
+        image = remove(rgb, session=get_remover())
+
+    alpha = np.asarray(image.getchannel("A"))
+    fraction = float((alpha > 127).mean())
+    log.info(f"Object covers {fraction:.1%} of the image.")
+    if fraction < MIN_OBJECT_FRACTION:
+        raise ValueError(
+            f"No object found in the image after background removal "
+            f"(object covers {fraction:.1%}, minimum is {MIN_OBJECT_FRACTION:.0%})."
+        )
+    return image
+
+
 def load_model():
     from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
     model = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained('tencent/Hunyuan3D-2mini', subfolder='hunyuan3d-dit-v2-mini')
     return model
 
-def generate_mesh(model, image_path):
-    mesh = model(image=image_path)[0]
+def generate_mesh(model, image):
+    mesh = model(image=image)[0]
     return mesh
 
 def check_mesh(mesh):
@@ -78,12 +131,18 @@ def main():
 
     log.info("image is valid")
 
+    t_prep = time.time()
+    image = prepare_image(args.image_path)
+    cutout_name = Path(args.image_path).stem + "_cutout.png"
+    image.save(cutout_name)
+    log.info(f"Image preparation completed in {time.time() - t_prep:.2f} seconds. Cutout saved as {cutout_name}")
+
     t1 = time.time()
     model = load_model()
     log.info(f"Model loaded in {time.time() - t1:.2f} seconds.")
 
     t2 = time.time()
-    mesh = generate_mesh(model, args.image_path)
+    mesh = generate_mesh(model, image)
     log.info(f"Mesh generated in {time.time() - t2:.2f} seconds.")
 
     t3 = time.time()

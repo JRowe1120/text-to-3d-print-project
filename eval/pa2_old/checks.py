@@ -60,3 +60,12 @@ def roughly_round(case, result):
         return False, "no mesh to judge (status=%r)" % status
     ratio = min(ext) / max(ext)
     return ratio >= ROUND_MIN_RATIO, "shortest/longest side = %.3f, a sphere needs >= %.2f" % (ratio, ROUND_MIN_RATIO)
+
+
+def enough_faces(case, result):
+    """Property check: a real mesh from this model has at least 50,000 faces.
+    Only judged when a mesh exists; a crash or rejection has no mesh to judge."""
+    js = result["json"] or {}
+    if js.get("status") != "ok" or js.get("faces") is None:
+        return True, "no mesh to judge (status=%r)" % js.get("status")
+    return js["faces"] >= 50000, "faces=%d, need >= 50000" % js["faces"]

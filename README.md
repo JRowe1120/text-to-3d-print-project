@@ -1,95 +1,99 @@
-# Image-to-3D Prototype
+# Text-to-3D Print Project: agentic prompt pipeline (PA3)
 
-The pipeline that is set up right now takes in an image file (.png, .jpg, .jpeg), validates that the image is the correct size, correct file and that it can be processed correctly. Once the image passes validation, the image is handed off to the Hunyuan3D-2mini model to generate a 3D mesh. This newly created mesh is then run through a mesh check to remove stray fragments, make sure it is watertight and does not extend beyond the max parameters. If the mesh passes the check, then the STL file is exported back to the user. 
+A user types a short description ("minecraft creeper"). Two agents turn it into a good
+source image for a 3D-printing pipeline:
 
-## Requirements
+1. **Agent 1, Prompt Enhancer** fetches Stability AI's Stable Diffusion 3.5 prompt guide over HTTP,
+   retrieves the most relevant tips, and asks an LLM to rewrite the prompt with detail.
+2. **Agent 2, Checker** does two checks. First it checks the rewritten prompt still means the same
+   thing as the user's (if not, the user's original prompt is used). After the image model runs
+   (always 4 images) it runs technical checks on each image: right size, not blank, object not
+   too small or too large, not cut off at the edge. It marks each image PASS or FAIL. It does not
+   look at what the image shows, so it cannot say which image best matches the prompt.
 
-- USU network or VPN, plus an account on the DIRECT Lab HPC cluster
-- A GPU node. The model won't run on the login node.
-- Python 3.11 and conda
-
-## Setup (one-time)
-
-1. Log in to the cluster:
-```
-ssh -i <path-to-private-key> <your-a-number>@129.123.61.22 -p 4242
-```
-2. Create and activate a conda environment:
-```
-source /home/software/miniforge3/etc/profile.d/conda.sh
-conda create --name ai-arch python=3.11
-conda activate ai-arch
-```
-
-3. Install PyTorch:
-```
-pip3 install torch torchvision --index-url https://download.pytorch.org/whl/cu132
-```
-(a few GB; takes several minutes)
-
-4. Install Hunyuan3D-2:
-```
-mkdir -p ~/projects && cd ~/projects
-git clone https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git
-cd Hunyuan3D-2
-pip install -r requirements.txt
-pip install -e .
-```
-
-5. Download the model weights:
-```
-hf download tencent/Hunyuan3D-2mini --include "hunyuan3d-dit-v2-mini/*"
-```
-
-6. Pin compatible library versions (the defaults break Hunyuan3D-2):
-```
-pip install diffusers==0.39.0 transformers==4.57.6 huggingface_hub==0.36.2
-```
-(Exact working versions are in `requirements-lock.txt`.)
-
-7. Create the project folder and copy in the prototype code.
-
-On the cluster:
-```
-mkdir -p ~/projects/image-to-3d-prototype
-```
-
-Then, from a separate terminal on your own computer, in the folder containing `pipeline.py`:
-```
-scp -i <path-to-private-key> -P 4242 pipeline.py <your-a-number>@129.123.61.22:projects/image-to-3d-prototype/
-```
-
-## How to Run
-
-1. Run the pipeline on an example image (these ship with the Hunyuan3D-2 repo):
+The user chooses one of the images that passed. That image goes on to the existing image-to-3D
+pipeline (`pipeline.py`, `app.py`; Hunyuan3D, out of scope for this assignment).
 
 ```
-conda activate ai-arch
-cd ~/projects/image-to-3d-prototype
-srun --nodelist=zac --gres=gpu:1 --time=00:20:00 python -u pipeline.py ~/projects/Hunyuan3D-2/assets/example_images/1738.png
+user prompt -> input check -> Agent 1 (guide fetch + LLM) -> Agent 2 (prompt meaning check)
+            -> image generator (4 images) -> Agent 2 (image checks: pass/fail) -> result.json
+            -> user chooses a passing image
 ```
 
-The STL is saved in the current folder, named after the image (`1738.stl`), and a log is written to `pipeline.log`. If `zac` is busy, use `adrian`, `zengief`, or `frutiger` instead.
+## Quick start for the grader: sample mode (about 1 minute, CPU only, no key, no GPU)
 
-2. (Optional) Run on your own image. Copy it to the cluster from your own computer:
-
-```
-scp -i <path-to-private-key> -P 4242 <your-image> <your-a-number>@129.123.61.22:projects/image-to-3d-prototype/
-```
-
-Then, on the cluster:
+Needs Python 3.10 or newer.
 
 ```
-cd ~/projects/image-to-3d-prototype
-srun --nodelist=zac --gres=gpu:1 --time=00:20:00 python -u pipeline.py <your-image>
+git clone https://github.com/JRowe1120/text-to-3d-print-project.git
+cd text-to-3d-print-project
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install pillow numpy
+
+python run_agents.py "a ceramic coffee mug"      # run the system once
+python eval/run_pa3_eval.py                       # run the 19-case eval suite
+python injections/inject_poisoned_chunk.py        # failure injection 1 (semantic)
+python injections/inject_llm_timeout.py           # failure injection 2 (transient)
 ```
 
-The image must be a `.png`, `.jpg`, or `.jpeg` between 256 and 4096 pixels per side. The STL is saved in the same folder, named after your image.
+Sample mode is **offline**. The LLM is replaced by a few deterministic rules (not a real language
+model) and the image generator returns four saved placeholder shapes (not Stable Diffusion output;
+one is deliberately cut off so Agent 2 has something to reject). It proves the agents, handoffs,
+retries, circuit breaker, permissions and checks work end to end. Judging the actual model
+behavior needs live mode.
+
+Expected output of `python eval/run_pa3_eval.py`: `19/19 passed (mode=sample)`.
+
+## Live mode (real LLM call over the network, real Stable Diffusion)
+
+Needs an API key for an OpenAI-compatible LLM endpoint (default: a free Groq key from
+console.groq.com) and a GPU for the image step.
+
+```
+export LLM_API_KEY=YOUR_KEY_HERE                       # your own key; never put it in a file in the repo
+python run_agents.py --mode live --ping          # tests only the LLM call
+python run_agents.py "minecraft creeper" --mode live --fetch-guide
+```
+
+- **LLM settings:** `LLM_URL` and `LLM_MODEL` (environment variables or `agents/config.py`)
+  default to Groq and `openai/gpt-oss-20b`. Any OpenAI-compatible endpoint works.
+- **Web app:** `AGENT_MODE=live python agent_app.py` on a GPU node (sample mode: `AGENT_MODE=sample`).
+  It shows all 4 images with each one's PASS/FAIL, and you choose the one to turn into 3D.
+- **LLM only, no GPU:** `--ping` and the first steps work without a GPU; the image step needs one.
+- **Image generation** uses `text2image.py` (Stable Diffusion 3.5 Medium) and needs the GPU
+  packages in `requirements-lock.txt` plus a Hugging Face login that accepted the SD 3.5 license.
+- **Live guide fetch:** Agent 1 tries stability.ai (404 from some networks), then an Internet
+  Archive copy of the same guide, then an AWS blog post. It always also uses `data/guide_notes.md`.
+  If every download fails it uses only the saved notes and sets `used_saved_notes` in the result.
+
+## What is in the repo
+
+| Path | What it is |
+|---|---|
+| `agents/A1_prompt_enhancer.py` | Agent 1 |
+| `agents/A2_checker.py` | Agent 2 (prompt meaning check + image pass/fail checks) |
+| `agents/orchestrator.py` | Runs the flow, input checks, idempotent result files |
+| `agents/retrieval.py` | HTTP fetch, chunking, sanitising, TF-IDF ranking |
+| `agents/llm.py` | The single door to the LLM (timeout, retry, breaker) |
+| `agents/reliability.py` | Retry/backoff, circuit breakers, idempotency key, tool permissions |
+| `agents/faults.py` | Switches used to inject failures |
+| `eval/pa3_cases.json`, `eval/run_pa3_eval.py` | Eval suite (19 cases, 4 dimensions, 8 adversarial) |
+| `injections/` | The two failure-injection scripts and their saved output (`results/`) |
+| `docs/` | FMA table, architecture document, failure injection report, reflection |
+| `data/guide_notes.md` | Local fallback copy of the guide notes |
 
 ## Output
 
-The output will be an STL file named after the name of the input image along with the pipeline log, which includes information about the run.
+Each request writes `runs/<id>/result.json` and the 4 images (`passed_images` lists the ones that
+passed Agent 2's checks). `status` is one of:
 
-## Notes / Limitations
+- `ok`: normal run, nothing needed a fallback.
+- `ok_with_fallback`: a result was produced, but something failed along the way and a safe fallback
+  was used (for example the original prompt instead of the rewrite). Check `reason` fields in the file.
+- `rejected_input`: the prompt was refused before any work started.
+- `no_valid_image`: all 4 images failed Agent 2's checks.
+- `error`: the image generator crashed.
 
-The image validation will only check the format of the image and not the content, so a limitation right now is that the system will process a blank image which creates a weird mesh. 
+The same request (same prompt, seed, mode, model) returns the saved result instead of
+running again.

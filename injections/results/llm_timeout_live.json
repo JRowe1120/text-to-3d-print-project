@@ -1,0 +1,32 @@
+[
+  {
+    "label": "call 1 (slow)",
+    "status": "ok_with_fallback",
+    "confidence": "LOW",
+    "used_fallback": true,
+    "breaker": "open",
+    "seconds": 43.6,
+    "reason": "LLM step failed: RetriableError: timeout after 1s",
+    "final_prompt": "a ceramic coffee mug"
+  },
+  {
+    "label": "call 2 (breaker open)",
+    "status": "ok_with_fallback",
+    "confidence": "LOW",
+    "used_fallback": true,
+    "breaker": "open",
+    "seconds": 31.4,
+    "reason": "LLM step failed: CircuitOpenError: circuit breaker 'llm' is open",
+    "final_prompt": "a ceramic coffee mug"
+  },
+  {
+    "label": "call 3 (recovered)",
+    "status": "ok",
+    "confidence": "HIGH",
+    "used_fallback": false,
+    "breaker": "closed",
+    "seconds": 32.4,
+    "reason": "The prompt adheres to the rules: it keeps the subject exactly as given, adds appropriate visual details about shape, material, color, view, and lighting, and stays within the 70\u2011word limit.",
+    "final_prompt": "A matte ceramic coffee mug, cylindrical body with a slightly tapered shape, a standard handle, a raised rim, white color, smooth surface, centered on a plain white background, soft even lighting, no floor shadow."
+  }
+]
