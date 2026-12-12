@@ -1,0 +1,8 @@
+*.stl
+*.ply
+*.log
+*_cutout.png
+__pycache__/
+runs/
+.venv/
+.env

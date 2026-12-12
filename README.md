@@ -11,13 +11,13 @@ source image for a 3D-printing pipeline:
    too small or too large, not cut off at the edge. It marks each image PASS or FAIL. It does not
    look at what the image shows, so it cannot say which image best matches the prompt.
 
-The user chooses one of the images that passed. That image goes on to the existing image-to-3D
+The user chooses one of the images. A failed image can still be chosen (the user may judge it fine), but the app shows a warning. That image goes on to the existing image-to-3D
 pipeline (`pipeline.py`, `app.py`; Hunyuan3D, out of scope for this assignment).
 
 ```
 user prompt -> input check -> Agent 1 (guide fetch + LLM) -> Agent 2 (prompt meaning check)
             -> image generator (4 images) -> Agent 2 (image checks: pass/fail) -> result.json
-            -> user chooses a passing image
+            -> user chooses an image (a failed one can be chosen too, with a warning)
 ```
 
 ## Quick start for the grader: sample mode (about 1 minute, CPU only, no key, no GPU)
@@ -25,7 +25,7 @@ user prompt -> input check -> Agent 1 (guide fetch + LLM) -> Agent 2 (prompt mea
 Needs Python 3.10 or newer.
 
 ```
-git clone https://github.com/JRowe1120/text-to-3d-print-project.git
+git clone <this repo>
 cd text-to-3d-print-project
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -51,7 +51,7 @@ Needs an API key for an OpenAI-compatible LLM endpoint (default: a free Groq key
 console.groq.com) and a GPU for the image step.
 
 ```
-export LLM_API_KEY=YOUR_KEY_HERE                       # your own key; never put it in a file in the repo
+export LLM_API_KEY=gsk_xxx                       # your own key; never commit it (or copy .env.example to .env, fill it in, and load it)
 python run_agents.py --mode live --ping          # tests only the LLM call
 python run_agents.py "minecraft creeper" --mode live --fetch-guide
 ```
@@ -59,7 +59,11 @@ python run_agents.py "minecraft creeper" --mode live --fetch-guide
 - **LLM settings:** `LLM_URL` and `LLM_MODEL` (environment variables or `agents/config.py`)
   default to Groq and `openai/gpt-oss-20b`. Any OpenAI-compatible endpoint works.
 - **Web app:** `AGENT_MODE=live python agent_app.py` on a GPU node (sample mode: `AGENT_MODE=sample`).
-  It shows all 4 images with each one's PASS/FAIL, and you choose the one to turn into 3D.
+  It shows all 4 images with each one's PASS/FAIL, and you choose the one to turn into 3D. A failed
+  image can still be chosen (you may judge it fine); the app shows a warning. You can also upload your
+  own image (JPG/JPEG/PNG, 256 to 4096 px per side). The STL is named after the prompt, or after the
+  uploaded file's name.
+- **Settings:** all environment variables are listed in `.env.example` (copy it to `.env`; `.env` is git-ignored).
 - **LLM only, no GPU:** `--ping` and the first steps work without a GPU; the image step needs one.
 - **Image generation** uses `text2image.py` (Stable Diffusion 3.5 Medium) and needs the GPU
   packages in `requirements-lock.txt` plus a Hugging Face login that accepted the SD 3.5 license.
@@ -78,6 +82,7 @@ python run_agents.py "minecraft creeper" --mode live --fetch-guide
 | `agents/llm.py` | The single door to the LLM (timeout, retry, breaker) |
 | `agents/reliability.py` | Retry/backoff, circuit breakers, idempotency key, tool permissions |
 | `agents/faults.py` | Switches used to inject failures |
+| `.env.example` | Names of the environment variables (no real values) |
 | `eval/pa3_cases.json`, `eval/run_pa3_eval.py` | Eval suite (19 cases, 4 dimensions, 8 adversarial) |
 | `injections/` | The two failure-injection scripts and their saved output (`results/`) |
 | `docs/` | FMA table, architecture document, failure injection report, reflection |
