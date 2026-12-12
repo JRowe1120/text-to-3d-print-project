@@ -27,6 +27,10 @@ def make_test_image(kind, path):
     d = ImageDraw.Draw(im)
     if kind == "cutoff":
         d.ellipse((520, 250, 900, 600), fill=(150, 60, 150))
+    elif kind == "huge":
+        d.rectangle((15, 15, 752, 752), fill=(60, 120, 180))
+    elif kind == "speck":
+        d.ellipse((320, 320, 450, 450), fill=(180, 90, 60))
     elif kind in ("clean", "tiny"):
         a, b = int(size * 0.3), int(size * 0.7)
         d.ellipse((a, a, b, b), fill=(180, 90, 60))
