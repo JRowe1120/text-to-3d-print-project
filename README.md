@@ -32,7 +32,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install pillow numpy
 
 python run_agents.py "a ceramic coffee mug"      # run the system once
-python eval/run_pa3_eval.py                       # run the 19-case eval suite
+python eval/run_pa3_eval.py                       # run the 23-case eval suite
 python injections/inject_poisoned_chunk.py        # failure injection 1 (semantic)
 python injections/inject_llm_timeout.py           # failure injection 2 (transient)
 ```
@@ -43,7 +43,7 @@ one is deliberately cut off so Agent 2 has something to reject). It proves the a
 retries, circuit breaker, permissions and checks work end to end. Judging the actual model
 behavior needs live mode.
 
-Expected output of `python eval/run_pa3_eval.py`: `19/19 passed (mode=sample)`.
+Expected output of `python eval/run_pa3_eval.py`: `23/23 passed (mode=sample)`.
 
 ## Live mode (real LLM call over the network, real Stable Diffusion)
 
@@ -83,7 +83,7 @@ python run_agents.py "minecraft creeper" --mode live --fetch-guide
 | `agents/reliability.py` | Retry/backoff, circuit breakers, idempotency key, tool permissions |
 | `agents/faults.py` | Switches used to inject failures |
 | `.env.example` | Names of the environment variables (no real values) |
-| `eval/pa3_cases.json`, `eval/run_pa3_eval.py` | Eval suite (19 cases, 4 dimensions, 8 adversarial) |
+| `eval/pa3_cases.json`, `eval/run_pa3_eval.py` | Eval suite (23 cases, 4 dimensions, 10 adversarial) |
 | `injections/` | The two failure-injection scripts and their saved output (`results/`) |
 | `docs/` | FMA table, architecture document, failure injection report, reflection |
 | `data/guide_notes.md` | Local fallback copy of the guide notes |
